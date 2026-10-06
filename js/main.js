@@ -542,10 +542,13 @@
     const containerH = desktopIcons.clientHeight - padTop - 8;
     const maxRows = Math.max(1, Math.floor(containerH / cellH));
 
+    const usedCells = new Set();
+
     allIcons.forEach((el, index) => {
       const id = el.dataset.icon || el.dataset.shortcut || ('icon_' + index);
       let pos = saved[id];
       let col, row;
+
       if (pos) {
         col = pos.col !== undefined ? pos.col : 0;
         row = pos.row !== undefined ? pos.row : index;
@@ -553,6 +556,17 @@
         col = Math.floor(index / maxRows);
         row = index % maxRows;
       }
+
+      let key = col + ':' + row;
+      let guard = 0;
+      while (usedCells.has(key) && guard < 1000) {
+        row++;
+        if (row >= maxRows) { row = 0; col++; }
+        key = col + ':' + row;
+        guard++;
+      }
+      usedCells.add(key);
+
       el.style.position = 'absolute';
       el.style.left = (padLeft + col * cellW) + 'px';
       el.style.top  = (padTop + row * cellH) + 'px';
@@ -606,6 +620,7 @@
 
   function makeIconDraggable(el) {
     let startX = 0, startY = 0, origX = 0, origY = 0, dragging = false, moved = false;
+    let startCol = 0, startRow = 0;
 
     el.addEventListener('pointerdown', e => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -615,6 +630,8 @@
       startY = e.clientY;
       origX = parseFloat(el.style.left) || 0;
       origY = parseFloat(el.style.top) || 0;
+      startCol = parseInt(el.dataset.gridCol) || 0;
+      startRow = parseInt(el.dataset.gridRow) || 0;
       el.style.zIndex = 999;
       el.setPointerCapture(e.pointerId);
     });
@@ -661,17 +678,15 @@
       }
 
       if (droppedOnTrash) {
-        showModal({
-          mode: 'confirm',
-          title: t('trash.moveConfirm'),
-          message: t('trash.moveConfirmText'),
-          okText: t('trash.moveYes')
-        });
-
-        const yesBtn = document.getElementById('modal-ok');
-        const noBtn = document.getElementById('modal-cancel');
-        if (yesBtn) yesBtn.style.display = 'none';
-        if (noBtn) noBtn.textContent = t('trash.moveNo');
+        const { cellW, cellH } = getGridMetrics();
+        const padTop = 16;
+        const padLeft = 16;
+        el.style.left = (padLeft + startCol * cellW) + 'px';
+        el.style.top  = (padTop + startRow * cellH) + 'px';
+        el.dataset.gridCol = startCol;
+        el.dataset.gridRow = startRow;
+        el.dataset.dragged = '1';
+        setTimeout(() => { delete el.dataset.dragged; }, 100);
         return;
       }
 

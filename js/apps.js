@@ -69,6 +69,8 @@ const CAT_DIGGER = {
     en: 'Game currently in development (pre-alpha). Developed by an indie developer alone on Godot Engine 4. Will be released on Steam.',
     ru: 'Игра, которая находится в разработке (пре-альфа). Разрабатывается инди-разработчиком в одиночку на Godot Engine 4. Будет выходить в Steam.'
   },
+  github: 'https://github.com/lucovisa/CatDigger',
+  site: 'https://lucovisa.github.io/CatDigger/',
   gold: true,
   kind: 'game'
 };
@@ -89,15 +91,17 @@ const LUC_VISA = {
 const JOKES = ['joke.1', 'joke.2', 'joke.3', 'joke.4', 'joke.5', 'joke.6'];
 
 const CONTACTS = [
-  { id: 'x',     label: 'contact.x',     value: '@Lukovica467771',                url: 'https://x.com/Lukovica467771/' },
-  { id: 'steam', label: 'contact.steam', value: 'steamcommunity.com/id/Lucovisa', url: 'https://steamcommunity.com/id/Lucovisa/' },
-  { id: 'email', label: 'contact.email', value: 'lucovisa24@gmail.com',           url: 'mailto:lucovisa24@gmail.com' }
+  { id: 'x',       label: 'contact.x',       value: '@Lukovica467771',                url: 'https://x.com/Lukovica467771/' },
+  { id: 'steam',   label: 'contact.steam',   value: 'steamcommunity.com/id/Lucovisa', url: 'https://steamcommunity.com/id/Lucovisa/' },
+  { id: 'phantom', label: 'contact.phantom', value: '@lucovisa',                      url: 'https://phantom.app/' },
+  { id: 'email',   label: 'contact.email',   value: 'lucovisa24@gmail.com',           url: 'mailto:lucovisa24@gmail.com' }
 ];
 
 const DONATE_WALLETS = [
   { label: 'ETH/USDT (ERC-20)',           value: '0xFa78966938743C9168abFC2acD6D7751d7dA35Cf' },
   { label: 'BTC (Bitcoin mainnet)',       value: 'bc1q60tvcsw4guyhxa5e3n47eqmj0s3lpxzkxldpvp' },
-  { label: 'TON/USDT (The Open Network)', value: 'UQDsZ_8MkBtjjp-pVa5Fefdg1jtJApOZ7oeFF3WBlLnwQcHF' }
+  { label: 'TON/USDT (The Open Network)', value: 'UQDsZ_8MkBtjjp-pVa5Fefdg1jtJApOZ7oeFF3WBlLnwQcHF' },
+  { label: 'Solana (SOL)',                value: '9NE5YjEtHjBUAVchULocNZ4i3abjZ8adZUAWx7qB1wBv' }
 ];
 
 const APPS = {

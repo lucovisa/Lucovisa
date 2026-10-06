@@ -1,4 +1,8 @@
 (function () {
+  function isTouch() {
+    return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  }
+
   function clearCanvas(canvas) {
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#0a0f15';
@@ -31,6 +35,125 @@
     hint.className = 'arcade-hint';
     hint.textContent = text;
     return hint;
+  }
+
+  function makeTouchControls(opts) {
+    const wrap = document.createElement('div');
+    wrap.className = 'arcade-touch';
+    if (isTouch()) wrap.classList.add('is-visible');
+
+    const onRestart = opts && opts.onRestart;
+    const onExit = opts && opts.onExit;
+
+    const restartBtn = document.createElement('button');
+    restartBtn.className = 'arcade-touch__btn arcade-touch__btn--wide';
+    restartBtn.textContent = '↻ ' + t('arcade.pressR').replace('R - ', '');
+    restartBtn.addEventListener('click', () => { if (onRestart) onRestart(); });
+
+    const exitBtn = document.createElement('button');
+    exitBtn.className = 'arcade-touch__btn arcade-touch__btn--wide';
+    exitBtn.textContent = '✕ ' + t('arcade.pressQ').replace('Q - ', '');
+    exitBtn.addEventListener('click', () => { if (onExit) onExit(); });
+
+    wrap.appendChild(restartBtn);
+    wrap.appendChild(exitBtn);
+    return wrap;
+  }
+
+  function makeDPad(onDir) {
+    const pad = document.createElement('div');
+    pad.className = 'arcade-touch__dpad';
+
+    const mk = (dir, cls, label) => {
+      const b = document.createElement('button');
+      b.className = 'arcade-touch__btn arcade-touch__btn--' + cls;
+      b.textContent = label;
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        onDir(dir);
+      });
+      return b;
+    };
+
+    pad.appendChild(mk('up', 'up', '▲'));
+    pad.appendChild(mk('left', 'left', '◀'));
+    pad.appendChild(mk('right', 'right', '▶'));
+    pad.appendChild(mk('down', 'down', '▼'));
+    return pad;
+  }
+
+  function attachSwipe(el, onSwipe) {
+    let sx = 0, sy = 0, active = false;
+
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      active = true;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+
+    el.addEventListener('touchend', e => {
+      if (!active) return;
+      active = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      if (Math.max(ax, ay) < 24) return;
+      if (ax > ay) onSwipe(dx > 0 ? 'right' : 'left');
+      else onSwipe(dy > 0 ? 'down' : 'up');
+    }, { passive: true });
+  }
+
+  function attachTap(el, onTap) {
+    let sx = 0, sy = 0, t0 = 0;
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      t0 = Date.now();
+    }, { passive: true });
+    el.addEventListener('touchend', e => {
+      const t = e.changedTouches[0];
+      const dx = Math.abs(t.clientX - sx);
+      const dy = Math.abs(t.clientY - sy);
+      if (dx > 20 || dy > 20) return;
+      if (Date.now() - t0 > 400) return;
+      e.preventDefault();
+      onTap();
+    });
+  }
+
+  function attachLongPress(el, onLong, onShort) {
+    let timer = null;
+    let sx = 0, sy = 0;
+    let longFired = false;
+
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      longFired = false;
+      timer = setTimeout(() => {
+        longFired = true;
+        if (onLong) onLong();
+      }, 450);
+    }, { passive: true });
+
+    el.addEventListener('touchmove', e => {
+      if (timer === null) return;
+      const t = e.touches[0];
+      if (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }, { passive: true });
+
+    el.addEventListener('touchend', e => {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      if (longFired) return;
+      if (onShort) onShort();
+    }, { passive: true });
   }
 
   const WORDS_EN = [
@@ -329,8 +452,15 @@
         alive = true;
         score = 0;
         place();
+        const go = stage.querySelector('.arcade-gameover');
+        if (go) go.remove();
         updateScore(scoreBar, score);
         drawScene();
+      }
+
+      function stop() {
+        window.removeEventListener('keydown', onKey);
+        clearInterval(loop);
       }
 
       function onKey(e) {
@@ -344,13 +474,35 @@
         else if ((e.key === 'ArrowRight' || k === 'd' || k === 'в') && dir.x === 0) dir = { x: 1, y: 0 };
       }
 
-      function stop() {
-        window.removeEventListener('keydown', onKey);
-        clearInterval(loop);
+      function setDir(dx, dy) {
+        if (!alive) return;
+        if (dx !== 0 && dir.y === 0) dir = { x: dx, y: 0 };
+        else if (dy !== 0 && dir.x === 0) dir = { x: 0, y: dy };
       }
 
       window.addEventListener('keydown', onKey);
       reset();
+
+      const touchWrap = makeTouchControls({
+        onRestart: reset,
+        onExit: () => { alive = false; stop(); renderMenu(); }
+      });
+      stage.appendChild(touchWrap);
+
+      const dpad = makeDPad(dirKey => {
+        if (dirKey === 'up') setDir(0, -1);
+        else if (dirKey === 'down') setDir(0, 1);
+        else if (dirKey === 'left') setDir(-1, 0);
+        else if (dirKey === 'right') setDir(1, 0);
+      });
+      stage.appendChild(dpad);
+
+      attachSwipe(canvas, dirKey => {
+        if (dirKey === 'up') setDir(0, -1);
+        else if (dirKey === 'down') setDir(0, 1);
+        else if (dirKey === 'left') setDir(-1, 0);
+        else if (dirKey === 'right') setDir(1, 0);
+      });
 
       loop = setInterval(() => {
         if (!alive) return;
@@ -437,8 +589,15 @@
         alive = true;
         score = 0;
         place();
+        const go = stage.querySelector('.arcade-gameover');
+        if (go) go.remove();
         updateScore(scoreBar, score);
         draw();
+      }
+
+      function stop() {
+        window.removeEventListener('keydown', onKey);
+        clearInterval(loop);
       }
 
       function onKey(e) {
@@ -452,13 +611,35 @@
         else if ((e.key === 'ArrowRight' || k === 'd' || k === 'в') && dir.x === 0) dir = { x: 1, y: 0 };
       }
 
-      function stop() {
-        window.removeEventListener('keydown', onKey);
-        clearInterval(loop);
+      function setDir(dx, dy) {
+        if (!alive) return;
+        if (dx !== 0 && dir.y === 0) dir = { x: dx, y: 0 };
+        else if (dy !== 0 && dir.x === 0) dir = { x: 0, y: dy };
       }
 
       window.addEventListener('keydown', onKey);
       reset();
+
+      const touchWrap = makeTouchControls({
+        onRestart: reset,
+        onExit: () => { alive = false; stop(); renderMenu(); }
+      });
+      stage.appendChild(touchWrap);
+
+      const dpad = makeDPad(dirKey => {
+        if (dirKey === 'up') setDir(0, -1);
+        else if (dirKey === 'down') setDir(0, 1);
+        else if (dirKey === 'left') setDir(-1, 0);
+        else if (dirKey === 'right') setDir(1, 0);
+      });
+      stage.appendChild(dpad);
+
+      attachSwipe(canvas, dirKey => {
+        if (dirKey === 'up') setDir(0, -1);
+        else if (dirKey === 'down') setDir(0, 1);
+        else if (dirKey === 'left') setDir(-1, 0);
+        else if (dirKey === 'right') setDir(1, 0);
+      });
 
       loop = setInterval(() => {
         if (!alive) return;
@@ -604,6 +785,11 @@
         draw();
       }
 
+      function stop() {
+        window.removeEventListener('keydown', onKey);
+        clearInterval(loop);
+      }
+
       function onKey(e) {
         const k = e.key.toLowerCase();
         if (k === 'q' || k === 'й') { alive = false; stop(); return; }
@@ -616,13 +802,39 @@
         draw();
       }
 
-      function stop() {
-        window.removeEventListener('keydown', onKey);
-        clearInterval(loop);
-      }
-
       window.addEventListener('keydown', onKey);
       reset();
+
+      const touchWrap = makeTouchControls({
+        onRestart: reset,
+        onExit: () => { alive = false; stop(); renderMenu(); }
+      });
+      stage.appendChild(touchWrap);
+
+      const dpad = makeDPad(dirKey => {
+        if (!alive) return;
+        if (dirKey === 'left') { if (!collide(piece, px - 1, py)) px--; }
+        else if (dirKey === 'right') { if (!collide(piece, px + 1, py)) px++; }
+        else if (dirKey === 'down') { drop(); }
+        else if (dirKey === 'up') { rotate(); }
+        draw();
+      });
+      stage.appendChild(dpad);
+
+      attachSwipe(canvas, dirKey => {
+        if (!alive) return;
+        if (dirKey === 'left') { if (!collide(piece, px - 1, py)) px--; }
+        else if (dirKey === 'right') { if (!collide(piece, px + 1, py)) px++; }
+        else if (dirKey === 'down') { drop(); }
+        else if (dirKey === 'up') { rotate(); }
+        draw();
+      });
+
+      attachTap(canvas, () => {
+        if (!alive) return;
+        rotate();
+        draw();
+      });
 
       loop = setInterval(() => {
         if (!alive) return;
@@ -669,6 +881,8 @@
         won = false;
         addTile();
         addTile();
+        const go = stage.querySelector('.arcade-gameover');
+        if (go) go.remove();
         updateScore(scoreBar, score, t('arcade.best') + ': ' + best);
         render();
       }
@@ -762,6 +976,10 @@
         wrap.innerHTML = html;
       }
 
+      function stop() {
+        window.removeEventListener('keydown', onKey);
+      }
+
       function onKey(e) {
         const k = e.key.toLowerCase();
         if (k === 'q' || k === 'й') { stop(); return; }
@@ -773,12 +991,29 @@
         else if (e.key === 'ArrowDown' || k === 's' || k === 'ы') { e.preventDefault(); move('down'); }
       }
 
-      function stop() {
-        window.removeEventListener('keydown', onKey);
-      }
-
       window.addEventListener('keydown', onKey);
       reset();
+
+      const touchWrap = makeTouchControls({
+        onRestart: reset,
+        onExit: () => { stop(); renderMenu(); }
+      });
+      stage.appendChild(touchWrap);
+
+      const dpad = makeDPad(dirKey => {
+        if (dirKey === 'up') move('up');
+        else if (dirKey === 'down') move('down');
+        else if (dirKey === 'left') move('left');
+        else if (dirKey === 'right') move('right');
+      });
+      stage.appendChild(dpad);
+
+      attachSwipe(wrap, dirKey => {
+        if (dirKey === 'up') move('up');
+        else if (dirKey === 'down') move('down');
+        else if (dirKey === 'left') move('left');
+        else if (dirKey === 'right') move('right');
+      });
 
       cleanup = stop;
     }
@@ -807,6 +1042,8 @@
         score = 0;
         alive = true;
         spawnTimer = 0;
+        const go = stage.querySelector('.arcade-gameover');
+        if (go) go.remove();
         updateScore(scoreBar, score);
         draw();
       }
@@ -907,6 +1144,16 @@
         stage.appendChild(go);
       }
 
+      function stop() {
+        window.removeEventListener('keydown', onKey);
+        clearInterval(loop);
+      }
+
+      function jump() {
+        if (!alive) return;
+        bird.vy = JUMP;
+      }
+
       function onKey(e) {
         const k = e.key.toLowerCase();
         if (k === 'q' || k === 'й') { stop(); return; }
@@ -914,18 +1161,27 @@
         if (!alive) return;
         if (e.key === ' ' || e.key === 'ArrowUp' || k === 'w' || k === 'ц') {
           e.preventDefault();
-          bird.vy = JUMP;
+          jump();
         }
-      }
-
-      function stop() {
-        window.removeEventListener('keydown', onKey);
-        clearInterval(loop);
       }
 
       window.addEventListener('keydown', onKey);
       reset();
       loop = setInterval(tick, 20);
+
+      const touchWrap = makeTouchControls({
+        onRestart: () => { stop(); reset(); loop = setInterval(tick, 20); },
+        onExit: () => { stop(); renderMenu(); }
+      });
+      stage.appendChild(touchWrap);
+
+      const jumpBtn = document.createElement('button');
+      jumpBtn.className = 'arcade-touch__btn arcade-touch__btn--wide';
+      jumpBtn.textContent = '↑ ' + t('arcade.flappyControls').split(' ')[0];
+      jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
+      touchWrap.appendChild(jumpBtn);
+
+      attachTap(canvas, jump);
 
       cleanup = stop;
     }
@@ -1028,13 +1284,13 @@
         });
       }
 
+      function stop() {
+        window.removeEventListener('keydown', onKey);
+      }
+
       function onKey(e) {
         const k = e.key.toLowerCase();
         if (k === 'q' || k === 'й') { stop(); return; }
-      }
-
-      function stop() {
-        window.removeEventListener('keydown', onKey);
       }
 
       window.addEventListener('keydown', onKey);
@@ -1618,15 +1874,10 @@
         if (newBtn) newBtn.addEventListener('click', () => { grid = null; render(); });
 
         wrap.querySelectorAll('.ms-cell').forEach(cell => {
-          cell.addEventListener('click', () => {
+          const doReveal = () => {
             if (gameOver) return;
             const r = parseInt(cell.dataset.r);
             const c = parseInt(cell.dataset.c);
-            if (flagMode) {
-              if (!revealed[r][c]) flagged[r][c] = !flagged[r][c];
-              render();
-              return;
-            }
             if (flagged[r][c]) return;
             if (grid[r][c] === -1) {
               revealed[r][c] = true;
@@ -1642,15 +1893,27 @@
               if (typeof unlockAchievement === 'function') unlockAchievement('minesweeper');
             }
             render();
-          });
-          cell.addEventListener('contextmenu', e => {
-            e.preventDefault();
+          };
+
+          const doFlag = () => {
             if (gameOver) return;
             const r = parseInt(cell.dataset.r);
             const c = parseInt(cell.dataset.c);
             if (!revealed[r][c]) flagged[r][c] = !flagged[r][c];
             render();
+          };
+
+          cell.addEventListener('click', () => {
+            if (flagMode) doFlag();
+            else doReveal();
           });
+
+          cell.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            doFlag();
+          });
+
+          attachLongPress(cell, doFlag, doReveal);
         });
       }
 

@@ -189,6 +189,7 @@ const I18N = {
 
     "contact.x": "X (Twitter)",
     "contact.steam": "Steam",
+    "contact.phantom": "Phantom",
     "contact.email": "Email",
     "contact.open": "Open",
     "contact.copy": "Copy",
@@ -576,6 +577,7 @@ const I18N = {
 
     "contact.x": "X (Twitter)",
     "contact.steam": "Steam",
+    "contact.phantom": "Phantom",
     "contact.email": "Почта",
     "contact.open": "Открыть",
     "contact.copy": "Скопировать",
