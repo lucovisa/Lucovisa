@@ -55,3 +55,6 @@ bc1q60tvcsw4guyhxa5e3n47eqmj0s3lpxzkxldpvp
 
 TON/USDT (The Open Network)
 UQDsZ_8MkBtjjp-pVa5Fefdg1jtJApOZ7oeFF3WBlLnwQcHF
+
+SOLANA (SOL)
+9NE5YjEtHjBUAVchULocNZ4i3abjZ8adZUAWx7qB1wBv
